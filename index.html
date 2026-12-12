@@ -153,7 +153,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
         <button data-g="touch">Hold</button><button data-g="latch">Latch</button><button data-g="always">Always</button>
       </div>
       <div class="seg" id="snapSeg" style="margin-left:auto">
-        <button data-s="off">Free</button><button data-s="soft">Soft</button><button data-s="hard">Steps</button>
+        <button data-s="off">Free</button><button data-s="soft">Scale</button><button data-s="hard">Steps</button>
       </div>
     </div>
     <div class="transport">
@@ -171,8 +171,9 @@ input[type=range]{accent-color:var(--amber);width:100%}
       <div class="grid">
         <div class="ctl"><span class="lbl">Tone</span>
           <select data-k="voice">
-            <option value="ether">Etherwave</option><option value="pure">Pure sine</option><option value="voice">Vox</option>
+            <option value="ether">Etherwave</option><option value="pure">Pure sine</option><option value="vox">Vox</option>
             <option value="reed">Reed</option><option value="bowed">Bowed</option><option value="glass">Glass</option>
+            <option value="lead">Saw lead</option><option value="whistle">Whistle</option><option value="deep">Deep</option>
           </select></div>
         <div class="ctl"><div class="top2"><span class="lbl">Lowest note</span><span class="val" data-v="low"></span></div>
           <input type="range" data-k="low" min="24" max="72" step="1" data-learn="Lowest note"></div>
@@ -201,10 +202,10 @@ input[type=range]{accent-color:var(--amber);width:100%}
       <div class="grid">
         <div class="ctl"><span class="lbl">Key</span><select data-k="root" id="rootSel"></select></div>
         <div class="ctl"><span class="lbl">Mode</span><select data-k="mode" id="modeSel"></select></div>
-        <div class="ctl"><div class="top2"><span class="lbl">Soft pull</span><span class="val" data-v="pull"></span></div>
-          <input type="range" data-k="pull" min="0.1" max="0.95" step="0.05" data-learn="Soft pull"></div>
+        <div class="ctl"><div class="top2"><span class="lbl">Pull</span><span class="val" data-v="pull"></span></div>
+          <input type="range" data-k="pull" min="0.1" max="0.95" step="0.05" data-learn="Scale pull"></div>
       </div>
-      <p class="note2">Free plays every pitch in between. Soft leans toward notes of the scale. Steps lands on scale notes and glides between them.</p>
+      <p class="note2">Free plays every pitch in between. Scale lingers on the notes of the scale and slides smoothly through the gaps; Pull sets how long it lingers. Steps lands exactly on scale notes, and Glide sets the slide between them.</p>
     </div>
     <div class="sec"><h3>Space</h3>
       <div class="grid">
@@ -1866,7 +1867,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 const DEFAULTS = {
   voice:'ether', low:48, range:2, glide:60, bright:0.6, drive:0.15,
   vibDepth:14, vibRate:5.6, vibDelay:350,
-  root:0, mode:'dorian', snap:'off', pull:0.55,
+  root:0, mode:'dorian', snap:'soft', pull:0.5,
   echo:0.18, echoBeats:'0.75', echoFb:0.35, verb:0.3, level:0.8,
   input:'sensors', smooth:0.5, gateMode:'touch',
   pitchAxis:'aim', pitchSpan:90, pitchInvert:false,
@@ -1878,6 +1879,9 @@ let S = Object.assign({}, DEFAULTS);
 try{ Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); }catch(e){}
 let saveT = null;
 function save(){ clearTimeout(saveT); saveT = setTimeout(()=>{ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} }, 200); }
+// one-time updates to saved settings: the old Vox id, and Scale pull on by default
+if(S.voice === 'voice') S.voice = 'vox';
+if(!S.v2){ S.v2 = true; if(S.snap === 'off') S.snap = 'soft'; S.pull = 0.5; save(); }
 
 const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 // same names and ids as Boolean Melody Machine, so Jam Link's key & mode sharing lines up
@@ -1901,19 +1905,37 @@ const FMT = {
   smooth:v=>Math.round(v*100)+'%', pitchSpan:v=>v+'°', volSpan:v=>v+'°', volRest:v=>Math.round(v*100)+'%'
 };
 
-/* ================= audio ================= */
-let ctx = null, A = null, jam = null, jx = null;
-const WAVES = {
-  ether:[0,1,.42,.22,.12,.07,.04,.025,.015,.008],
-  pure:[0,1],
-  voice:(()=>{ const a=[0]; for(let n=1;n<=18;n++) a.push((1/n)*(1+2.2*Math.exp(-((n-3)**2)/2)+1.4*Math.exp(-((n-8)**2)/3))); return a; })(),
-  reed:(()=>{ const a=[0]; for(let n=1;n<=17;n++) a.push(n%2? 1/n : 0.04/n); return a; })(),
-  bowed:(()=>{ const a=[0]; for(let n=1;n<=28;n++) a.push(1/n); return a; })(),
-  glass:[0,1,0,.18,0,.0,.12,0,0,.07,0,0,.04]
+/* ================= audio =================
+   Every Tone is its own small patch (a voice), built on demand: oscillators and noise whose pitch all
+   follow one shared frequency source, optional FM, optional vowel formant filters, then the shared
+   drive → filter → VCA → echo / reverb chain. Each voice also sets how the filter, FM and formants
+   move with pitch and volume, and how fast it speaks. */
+let ctx = null, A = null, jam = null, jx = null, V = null;
+const H = {
+  ether:[0,1,.5,.32,.18,.1,.06,.035,.02],
+  saw:(()=>{ const a=[0]; for(let n=1;n<=40;n++) a.push(1/n); return a; })(),
+  square:(()=>{ const a=[0]; for(let n=1;n<=39;n++) a.push(n%2 ? 1/n : 0); return a; })(),
+  reed:(()=>{ const a=[0]; for(let n=1;n<=24;n++) a.push(n%2 ? 1/n : 0.12/n); return a; })(),
+  sine:[0,1]
 };
-function makeWave(name){
-  const im = WAVES[name] || WAVES.ether, re = new Float32Array(im.length);
-  return ctx.createPeriodicWave(re, new Float32Array(im));
+// formant sets (Hz, Q, gain) for the Vox voice: it opens from "oo" when soft to "ah" when loud
+const VOWEL_OO = [[320,9,1],[800,10,.35],[2300,12,.12]], VOWEL_AH = [[760,8,1],[1180,9,.55],[2500,12,.25]];
+const VOICES = {
+  ether:  { name:'Etherwave', oscs:[{w:'ether'}], cut:14, cutVol:1, q:0.5, heat:0.45, atk:0.02 },
+  pure:   { name:'Pure sine', oscs:[{w:'sine'}], cut:40, cutVol:0, q:0.3, heat:0, atk:0.015 },
+  vox:    { name:'Vox', oscs:[{w:'saw',g:.7},{w:'saw',g:.5,cents:9}], vowel:true, breath:{g:.05,ratio:2.5,q:2}, cut:24, cutVol:.6, q:0.4, heat:0.1, atk:0.05 },
+  reed:   { name:'Reed', oscs:[{w:'reed'}], band:{f:1300,q:1.4,g:.9}, cut:7, cutVol:1.4, q:2.2, heat:0.55, atk:0.02 },
+  bowed:  { name:'Bowed', oscs:[{w:'saw',g:.6,cents:-7},{w:'saw',g:.6,cents:7},{w:'saw',g:.25,ratio:0.5}], breath:{g:.12,ratio:3,q:4}, cut:3, cutVol:7, q:1.4, heat:0.15, atk:0.09 },
+  glass:  { name:'Glass', oscs:[{w:'sine'},{w:'sine',g:.18,ratio:2.76}], fm:{ratio:3.5, index:2.4}, cut:40, cutVol:0, q:0.3, heat:0, atk:0.006 },
+  lead:   { name:'Saw lead', oscs:[{w:'saw',g:.55,cents:-12},{w:'saw',g:.55,cents:12},{w:'square',g:.35,ratio:0.5}], cut:1.5, cutVol:14, q:7, heat:0.35, atk:0.012 },
+  whistle:{ name:'Whistle', oscs:[{w:'sine',g:.55}], breath:{g:.9,ratio:1,q:30}, air:.05, cut:40, cutVol:0, q:0.3, heat:0, atk:0.03 },
+  deep:   { name:'Deep', oscs:[{w:'sine'},{w:'square',g:.45,ratio:0.5},{w:'sine',g:.3,ratio:2}], cut:4, cutVol:3, q:1.2, heat:0.3, atk:0.025 }
+};
+const waveCache = {};
+function wave(name){
+  if(waveCache[name] && waveCache[name].ctx === ctx) return waveCache[name].w;
+  const im = H[name] || H.sine, w = ctx.createPeriodicWave(new Float32Array(im.length), new Float32Array(im));
+  waveCache[name] = { ctx, w }; return w;
 }
 function driveCurve(amt){
   const n=1024, c=new Float32Array(n), k=1+amt*14;
@@ -1925,21 +1947,96 @@ function makeIR(sec){
   for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); for(let i=0;i<len;i++){ const t=i/len; d[i]=(Math.random()*2-1)*Math.pow(1-t,2.6)*(i<ctx.sampleRate*0.012?i/(ctx.sampleRate*0.012):1); } }
   return b;
 }
+function noiseBuffer(){
+  const b = ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate), d = b.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  return b;
+}
+function buildVoice(id){
+  const def = VOICES[id] || VOICES.ether, t = ctx.currentTime, nodes = [], srcs = [];
+  const out = ctx.createGain(); out.gain.value = 0; nodes.push(out);
+  const sum = ctx.createGain(); nodes.push(sum);
+  const fq = A.freq; // shared frequency (Hz) source
+  const v = { def, out, nodes, srcs, fmGain:null, formants:[], breathBp:null, breathRatio:1 };
+  const addOsc = (o)=>{
+    const osc = ctx.createOscillator(); osc.setPeriodicWave(wave(o.w)); osc.frequency.value = 0;
+    const r = ctx.createGain(); r.gain.value = o.ratio || 1; fq.connect(r); r.connect(osc.frequency);
+    osc.detune.value = o.cents || 0; A.vibEnv.connect(osc.detune);
+    const g = ctx.createGain(); g.gain.value = o.g == null ? 1 : o.g;
+    osc.connect(g); osc.start(t); nodes.push(r, g); srcs.push(osc);
+    return { osc, g };
+  };
+  const main = def.oscs.map(addOsc);
+  main.forEach(m=> m.g.connect(sum));
+  if(def.fm){ // a modulator at a fixed ratio; its depth follows pitch and volume in voiceFrame()
+    const mod = addOsc({ w:'sine', ratio:def.fm.ratio, g:0 });
+    v.fmGain = mod.g; mod.g.disconnect(); mod.g.connect(main[0].osc.frequency);
+  }
+  if(def.breath || def.air){
+    const n = ctx.createBufferSource(); n.buffer = A.noise; n.loop = true; n.start(t, Math.random()*1.5); srcs.push(n);
+    if(def.breath){
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = def.breath.q; bp.frequency.value = 1000;
+      const g = ctx.createGain(); g.gain.value = def.breath.g; n.connect(bp); bp.connect(g); g.connect(sum);
+      v.breathBp = bp; v.breathRatio = def.breath.ratio; nodes.push(bp, g);
+    }
+    if(def.air){
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4000;
+      const g = ctx.createGain(); g.gain.value = def.air; n.connect(hp); hp.connect(g); g.connect(sum); nodes.push(hp, g);
+    }
+  }
+  if(def.vowel){
+    VOWEL_AH.forEach(([f,q,g])=>{
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const gg = ctx.createGain(); gg.gain.value = g * 3; sum.connect(bp); bp.connect(gg); gg.connect(out);
+      v.formants.push({ bp, gg }); nodes.push(bp, gg);
+    });
+  } else if(def.band){
+    const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = def.band.f; bp.Q.value = def.band.q; bp.gain.value = 9;
+    sum.connect(bp); bp.connect(out); nodes.push(bp);
+  } else sum.connect(out);
+  out.connect(A.pre);
+  out.gain.setTargetAtTime(1, t, 0.03);
+  return v;
+}
+function dropVoice(v){
+  if(!v) return;
+  const t = ctx.currentTime;
+  v.out.gain.setTargetAtTime(0, t, 0.02);
+  setTimeout(()=>{ v.srcs.forEach(s=>{ try{ s.stop(); s.disconnect(); }catch(e){} }); v.nodes.forEach(n=>{ try{ n.disconnect(); }catch(e){} }); }, 200);
+}
+function setVoice(id){ if(!A) return; const old = V; V = buildVoice(id); dropVoice(old); A.lp.Q.setTargetAtTime(V.def.q, ctx.currentTime, 0.02); }
+// per-frame: things that follow pitch and volume
+function voiceFrame(f, vol, t, glide){
+  const d = V.def, b = Math.pow(2, (S.bright - 0.5) * 4);
+  const cut = clamp(f * (d.cut + d.cutVol * vol * vol * 4) * b, 120, 18000);
+  A.lp.frequency.setTargetAtTime(cut, t, 0.025);
+  const heat = d.heat * vol;
+  A.pre.gain.setTargetAtTime((1 + S.drive*1.5) * (1 + heat*2.5), t, 0.03);
+  if(V.fmGain) V.fmGain.gain.setTargetAtTime(f * d.fm.index * (0.25 + 0.75*vol), t, glide);
+  if(V.breathBp) V.breathBp.frequency.setTargetAtTime(clamp(f * V.breathRatio, 60, 16000), t, glide);
+  if(V.formants.length){
+    const m = clamp(vol*1.2, 0, 1);
+    V.formants.forEach((fo, i)=>{
+      const a = VOWEL_OO[i], z = VOWEL_AH[i];
+      fo.bp.frequency.setTargetAtTime(a[0] + (z[0]-a[0])*m, t, 0.05);
+      fo.gg.gain.setTargetAtTime((a[2] + (z[2]-a[2])*m) * 3, t, 0.05);
+    });
+  }
+}
 function ensureAudio(){
   if(ctx) return ctx;
   ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-  const osc = ctx.createOscillator();
+  const freq = ctx.createConstantSource(); freq.offset.value = mtof(S.low + 12);
   const vib = ctx.createOscillator(), vibAmt = ctx.createGain(), vibEnv = ctx.createGain();
   const shaper = ctx.createWaveShaper(), pre = ctx.createGain(), post = ctx.createGain();
   const lp = ctx.createBiquadFilter(), vca = ctx.createGain(), dry = ctx.createGain();
   const dl = ctx.createDelay(2), fb = ctx.createGain(), fbLp = ctx.createBiquadFilter(), echoWet = ctx.createGain();
   const verb = ctx.createConvolver(), verbWet = ctx.createGain(), master = ctx.createGain(), comp = ctx.createDynamicsCompressor();
   const clickBus = ctx.createGain();
-  osc.setPeriodicWave(makeWave(S.voice)); osc.frequency.value = mtof(S.low + 12);
-  vib.frequency.value = S.vibRate; vib.connect(vibAmt); vibAmt.connect(vibEnv); vibEnv.connect(osc.detune);
+  vib.frequency.value = S.vibRate; vib.connect(vibAmt); vibAmt.connect(vibEnv);
   vibAmt.gain.value = S.vibDepth; vibEnv.gain.value = 0;
   shaper.oversample = '2x';
-  osc.connect(pre); pre.connect(shaper); shaper.connect(post); post.connect(lp); lp.connect(vca);
+  pre.connect(shaper); shaper.connect(post); post.connect(lp); lp.connect(vca);
   lp.type='lowpass'; lp.Q.value = 0.7;
   vca.gain.value = 0;
   vca.connect(dry); dry.connect(master);
@@ -1950,8 +2047,9 @@ function ensureAudio(){
   comp.threshold.value = -10; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
   master.connect(comp);
   const out = ctx.createGain(); comp.connect(out); clickBus.connect(out);
-  osc.start(); vib.start();
-  A = { osc, vib, vibAmt, vibEnv, shaper, pre, post, lp, vca, dry, dl, fb, echoWet, verb, verbWet, master, out, clickBus };
+  freq.start(); vib.start();
+  A = { freq, vib, vibAmt, vibEnv, shaper, pre, post, lp, vca, dry, dl, fb, echoWet, verb, verbWet, master, out, clickBus, noise:noiseBuffer() };
+  setVoice(S.voice);
   applyAll();
   // to the speakers through Jam Link (so it can be heard in online rooms / Discobot), and recorded by Jam Clips
   if(jam){ out.connect(jam.speakers() || ctx.destination); jam.tapAudio(out); } else out.connect(ctx.destination);
@@ -1961,11 +2059,10 @@ function applySound(k){
   if(!A) return;
   const t = ctx.currentTime;
   switch(k){
-    case 'voice': A.osc.setPeriodicWave(makeWave(S.voice)); break;
-    case 'bright': break; // follows pitch in the control loop
+    case 'voice': setVoice(S.voice); break;
     case 'drive':
       A.shaper.curve = driveCurve(S.drive);
-      A.pre.gain.setTargetAtTime(1+S.drive*1.5, t, .02); A.post.gain.setTargetAtTime(1/(1+S.drive*0.9), t, .02); break;
+      A.post.gain.setTargetAtTime(1/(1+S.drive*0.9), t, .02); break;
     case 'vibDepth': A.vibAmt.gain.setTargetAtTime(S.vibDepth, t, .05); break;
     case 'vibRate': A.vib.frequency.setTargetAtTime(S.vibRate, t, .05); break;
     case 'echo': A.echoWet.gain.setTargetAtTime(S.echo*0.8, t, .03); break;
@@ -1975,7 +2072,7 @@ function applySound(k){
     case 'level': A.master.gain.setTargetAtTime(S.level, t, .03); break;
   }
 }
-function applyAll(){ ['voice','drive','vibDepth','vibRate','echo','echoFb','echoBeats','verb','level'].forEach(applySound); }
+function applyAll(){ ['drive','vibDepth','vibRate','echo','echoFb','echoBeats','verb','level'].forEach(applySound); }
 
 /* ================= motion ================= */
 const M = { aim:0, twist:0, sweep:0, motion:0, has:false, last:0, ref:null, cur:null, env:0, grav:null, padX:0.5, padY:0.5 };
@@ -2067,16 +2164,23 @@ function gateWanted(){
   if(S.gateMode === 'latch') return latched;
   return padDown;
 }
+/* Scale pull. "Scale" (soft) bends the hand's pitch through an S-curve between neighboring scale
+   notes: it lingers on each note and slides quickly but continuously through the gap, so moving
+   steadily still sweeps smoothly and there are no jumps. Pull sets how long it lingers.
+   "Steps" (hard) lands exactly on the nearest scale note; Glide sets the slide between them. */
+function scaleNeighbors(s){
+  const set = scaleSet(), root = S.root, base = Math.floor(s);
+  const inSet = m => set.indexOf(((m-root)%12+12)%12) >= 0;
+  let a = base; while(!inSet(a)) a--;
+  let b = base + 1; while(!inSet(b)) b++;
+  return [a, b];
+}
 function snapSemi(s){
   if(S.snap === 'off') return s;
-  const set = scaleSet(), root = S.root;
-  let best = s, bd = 99;
-  const base = Math.floor(s) - 12;
-  for(let m = base; m <= base + 26; m++){
-    if(set.indexOf(((m-root)%12+12)%12) < 0) continue;
-    const d = Math.abs(m - s); if(d < bd){ bd = d; best = m; }
-  }
-  return S.snap === 'hard' ? best : s + (best - s) * S.pull;
+  const [a, b] = scaleNeighbors(s), u = (s - a) / (b - a);
+  if(S.snap === 'hard') return u < 0.5 ? a : b;
+  const p = 1 + S.pull * 5, up = Math.pow(u, p), dn = Math.pow(1 - u, p);
+  return a + (b - a) * up / (up + dn);
 }
 function frame(){
   requestAnimationFrame(frame);
@@ -2084,24 +2188,23 @@ function frame(){
   const pc = axisValue(S.pitchAxis, S.pitchSpan, S.pitchInvert, 0.5);
   const raw = S.low + pc * S.range * 12;
   const semi = snapSemi(raw);
-  const vol = axisValue(S.volAxis, S.volAxis==='motion' ? S.volSpan : S.volSpan, S.volInvert, S.volRest);
+  const vol = axisValue(S.volAxis, S.volSpan, S.volInvert, S.volRest);
   const want = gateWanted();
   curSemi = semi; curVol = vol;
-  if(ctx && A){
-    const t = ctx.currentTime;
+  if(ctx && A && V){
+    const t = ctx.currentTime, f = mtof(semi);
     if(want && !gateOpen){ gateOpen = true; gateOpenedAt = t;
       A.vibEnv.gain.cancelScheduledValues(t); A.vibEnv.gain.setValueAtTime(0, t);
       A.vibEnv.gain.linearRampToValueAtTime(1, t + 0.05 + S.vibDelay/1000);
       // jump straight to the note when a phrase starts, rather than gliding in from the last one
-      A.osc.frequency.cancelScheduledValues(t); A.osc.frequency.setValueAtTime(mtof(semi), t);
+      A.freq.offset.cancelScheduledValues(t); A.freq.offset.setValueAtTime(f, t);
     }
     if(!want && gateOpen){ gateOpen = false; }
     const glide = Math.max(0.004, S.glide/1000/3);
-    A.osc.frequency.setTargetAtTime(mtof(semi), t, glide);
+    A.freq.offset.setTargetAtTime(f, t, glide);
     const g = gateOpen ? vol*vol : 0;
-    A.vca.gain.setTargetAtTime(g * 0.55, t, gateOpen ? 0.018 : 0.06);
-    const f = clamp(mtof(semi) * (1.5 + S.bright*14) * (0.6 + 0.4*vol), 200, 16000);
-    A.lp.frequency.setTargetAtTime(f, t, 0.03);
+    A.vca.gain.setTargetAtTime(g * 0.5, t, gateOpen ? V.def.atk : 0.06);
+    voiceFrame(f, vol, t, glide);
     midiFrame(semi, vol, gateOpen);
     clipsFrame(t, semi, vol, gateOpen);
   }

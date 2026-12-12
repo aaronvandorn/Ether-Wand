@@ -18,7 +18,7 @@ With no motion sensors (a laptop, or if you decline access), the pad takes over:
 
 - **Pitch trace:** a scrolling line of the last few seconds over a ladder of notes. The line gets thicker as it gets louder, the root note is highlighted, and the meter on the right shows volume.
 - **Gate:** **Hold** sounds while your thumb is on the pad. **Latch** toggles with a tap. **Always** leaves it open, so volume alone shapes the sound.
-- **Free / Soft / Steps:** Free plays every pitch in between. Soft leans toward notes of the scale. Steps lands on scale notes and glides between them.
+- **Free / Scale / Steps:** Free plays every pitch in between. Scale (the default) lingers on the notes of the scale and slides smoothly through the gaps, so a steady sweep still glides with no jumps; **Pull** on the Sound tab sets how long it lingers. Steps lands exactly on scale notes, and Glide sets the slide between them.
 
 ## Motion
 
@@ -36,10 +36,19 @@ The app reads tilt and rotation, not the phone's position in the room: the senso
 
 ## Sound
 
-- **Tone:** Etherwave, Pure sine, Vox, Reed, Bowed, Glass.
+- **Tone:** each one is its own patch, and most change character with volume as well as pitch:
+  - **Etherwave:** the classic theremin, a rounded tone that grows edgier as it gets louder.
+  - **Pure sine:** a clean sine with an open filter.
+  - **Vox:** two detuned saws through vowel formants that open from "oo" when soft to "ah" when loud, with a little breath.
+  - **Reed:** hollow, odd-harmonic and nasal, like a clarinet or oboe.
+  - **Bowed:** three saws (one an octave down) with bow noise and a slow attack; the filter opens as you lean in.
+  - **Glass:** FM bell tones with an inharmonic partial; louder adds more shimmer.
+  - **Saw lead:** a detuned saw synth with a sub, whose resonant filter sweeps open with volume.
+  - **Whistle:** a near-pure tone over pitched breath noise.
+  - **Deep:** sine plus a sub-octave square, for bass lines.
 - **Lowest note** and **Range** (½ to 4 octaves), **Glide**, **Brightness** (a filter that follows pitch and opens with volume), **Drive**.
 - **Vibrato:** depth, rate and delay, so it fades in after each note starts.
-- **Scale:** key and mode (the same twelve modes as Boolean Melody Machine) and the Soft pull amount.
+- **Scale:** key and mode (the same twelve modes as Boolean Melody Machine) and the Pull amount for Scale mode.
 - **Space:** echo timed to the BPM (1/8 to 1/2, dotted options), repeats, reverb and level.
 
 Settings are remembered in the browser.
