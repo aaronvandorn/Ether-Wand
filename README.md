@@ -56,6 +56,8 @@ Settings are remembered in the browser.
 ## MIDI
 
 - **MIDI out:** one held note plus pitch bend, so a synth glides the way the wand does. Bend range ±2, ±12, ±24 or ±48 (sent as RPN 0 as well; set the synth to match). When the pitch moves past the bend range the wand slides to a new note, sending the new note before releasing the old one. Volume goes out as CC 11, 7, 2 or 74, or not at all.
+- **Notes mode** (Send as → Notes) is for synths that ignore pitch bend, such as the Roland J-6: a new note each time the pitch crosses to the next note, with velocity from how loud you're playing. Use Steps on the Play tab so the wand's display matches what the synth plays.
+- **Play the wand's own sound too:** untick it to hear only the synth (for example when the phone's audio also runs into the synth over USB).
 - **MIDI learn:** every slider, plus Set center and the gate (a CC above 63 holds it open).
 - Needs a browser with Web MIDI (Chrome on Android or desktop) and a USB MIDI connection. iPhone Safari has no Web MIDI.
 

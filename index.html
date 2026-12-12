@@ -270,12 +270,16 @@ input[type=range]{accent-color:var(--amber);width:100%}
       <div class="grid">
         <div class="ctl"><span class="lbl">Output</span><select id="midiOut"><option value="">— none —</option></select></div>
         <div class="ctl"><span class="lbl">Channel</span><select data-k="midiCh" id="midiChSel"></select></div>
+        <div class="ctl"><span class="lbl">Send as</span>
+          <select data-k="midiMode"><option value="bend">Glide (pitch bend)</option><option value="notes">Notes (no bend)</option></select></div>
         <div class="ctl"><span class="lbl">Bend range</span>
           <select data-k="bendRange"><option value="2">±2</option><option value="12">±12</option><option value="24">±24</option><option value="48">±48</option></select></div>
         <div class="ctl"><span class="lbl">Volume as</span>
           <select data-k="volCC"><option value="11">CC 11 Expression</option><option value="7">CC 7 Volume</option><option value="2">CC 2 Breath</option><option value="74">CC 74 Brightness</option><option value="0">Off</option></select></div>
       </div>
-      <p class="note2">Sends one held note plus pitch bend, so a synth glides the way the wand does. Set the synth's bend range to match (the wand also sends it as RPN 0). When the pitch moves past the bend range, the wand slides to a new note.</p>
+      <label class="check" style="margin-top:10px"><input type="checkbox" data-k="appSound"> Play the wand's own sound too</label>
+      <p class="note2"><b>Glide</b> sends one held note plus pitch bend, so a synth glides the way the wand does. Set the synth's bend range to match (the wand also sends it as RPN 0). When the pitch moves past the bend range, the wand slides to a new note.</p>
+      <p class="note2"><b>Notes</b> is for synths that ignore pitch bend, such as the Roland J-6: it plays a new note each time the pitch crosses to the next note (Steps on the Play tab matches what you'll hear), and how loud you're playing sets each note's velocity. Untick the wand's own sound so you hear only the synth.</p>
     </div>
     <div class="sec"><h3>MIDI learn</h3>
       <p class="note2" style="margin-top:0">Press Learn, then move a knob or fader on a connected controller.</p>
@@ -1872,7 +1876,7 @@ const DEFAULTS = {
   input:'sensors', smooth:0.5, gateMode:'touch',
   pitchAxis:'aim', pitchSpan:90, pitchInvert:false,
   volAxis:'twist', volSpan:90, volRest:0.6, volInvert:false,
-  midiCh:1, bendRange:'12', volCC:'11', bpm:100, click:false
+  midiCh:1, midiMode:'bend', appSound:true, bendRange:'12', volCC:'11', bpm:100, click:false
 };
 const STORE = 'etherwand:settings';
 let S = Object.assign({}, DEFAULTS);
@@ -2069,10 +2073,10 @@ function applySound(k){
     case 'echoFb': A.fb.gain.setTargetAtTime(S.echoFb, t, .03); break;
     case 'echoBeats': case 'bpm': A.dl.delayTime.setTargetAtTime(clamp(+S.echoBeats*60/bpmNow(),0.02,1.99), t, .08); break;
     case 'verb': A.verbWet.gain.setTargetAtTime(S.verb*0.9, t, .03); A.dry.gain.setTargetAtTime(1-S.verb*0.35, t, .03); break;
-    case 'level': A.master.gain.setTargetAtTime(S.level, t, .03); break;
+    case 'level': case 'appSound': A.master.gain.setTargetAtTime(S.appSound === false ? 0 : S.level, t, .03); break;
   }
 }
-function applyAll(){ ['drive','vibDepth','vibRate','echo','echoFb','echoBeats','verb','level'].forEach(applySound); }
+function applyAll(){ ['appSound','drive','vibDepth','vibRate','echo','echoFb','echoBeats','verb','level'].forEach(applySound); }
 
 /* ================= motion ================= */
 const M = { aim:0, twist:0, sweep:0, motion:0, has:false, last:0, ref:null, cur:null, env:0, grav:null, padX:0.5, padY:0.5 };
@@ -2303,22 +2307,30 @@ function sendBendRange(){
 }
 function midiFrame(semi, vol, open){
   if(!midiOut) return;
-  const ch = chByte(), range = +S.bendRange;
-  if(mState.sentRange !== range) sendBendRange();
+  const ch = chByte(), range = +S.bendRange, notes = S.midiMode === 'notes';
+  if(!notes && mState.sentRange !== range) sendBendRange();
   if(open){
-    if(mState.note === null || Math.abs(semi - mState.note) > range - 0.5){
+    const vel = clamp(Math.round(30 + vol*97), 1, 127);
+    // Notes: a new note once the pitch is clearly past the halfway point to the next one (a little
+    // overlap stops it flickering between two notes). Glide: a new note only past the bend range.
+    const limit = notes ? 0.62 : range - 0.5;
+    if(mState.note === null || Math.abs(semi - mState.note) > limit){
       const n = clamp(Math.round(semi), 0, 127), old = mState.note;
-      midiSend([0x90|ch, n, 100]);             // new note first so a mono synth slides (legato)
-      if(old !== null && old !== n) midiSend([0x80|ch, old, 0]);
-      mState.note = n; mState.bend = -1;
+      if(n !== old){
+        midiSend([0x90|ch, n, notes ? vel : 100]);   // new note first so a mono synth slides (legato)
+        if(old !== null) midiSend([0x80|ch, old, 0]);
+        mState.note = n; mState.bend = -1;
+      }
     }
-    const b = clamp(Math.round(8192 + (semi - mState.note)/range*8192), 0, 16383);
-    if(Math.abs(b - mState.bend) >= 4){ midiSend([0xE0|ch, b & 127, b >> 7]); mState.bend = b; }
+    if(!notes){
+      const b = clamp(Math.round(8192 + (semi - mState.note)/range*8192), 0, 16383);
+      if(Math.abs(b - mState.bend) >= 4){ midiSend([0xE0|ch, b & 127, b >> 7]); mState.bend = b; }
+    }
     const cc = Math.round(vol*127), num = +S.volCC;
     if(num && cc !== mState.cc){ midiSend([0xB0|ch, num, cc]); mState.cc = cc; }
   } else if(mState.note !== null){
     midiSend([0x80|ch, mState.note, 0]); mState.note = null;
-    midiSend([0xE0|ch, 0, 64]); mState.bend = -1;
+    if(!notes){ midiSend([0xE0|ch, 0, 64]); mState.bend = -1; }
   }
 }
 const LEARN_KEY = 'etherwand:midimap';
@@ -2398,7 +2410,7 @@ function onChange(k, fromJam){
   applySound(k);
   if(k === 'root' || k === 'mode'){ updateKeyLabel(); if(jam && !fromJam) jam.userKey(+S.root, S.mode); }
   if(k === 'input'){ sm.init = false; $('srcLabel').textContent = S.input === 'touch' ? 'Touch pad' : 'Motion sensors'; updateHint(); }
-  if(k === 'midiCh' || k === 'bendRange'){ if(midiOut && mState.note !== null) midiSend([0x80|chByte(), mState.note, 0]); mState = { note:null, bend:-1, cc:-1, sentRange:null }; }
+  if(k === 'midiCh' || k === 'bendRange' || k === 'midiMode'){ if(midiOut && mState.note !== null) midiSend([0x80|chByte(), mState.note, 0]); mState = { note:null, bend:-1, cc:-1, sentRange:null }; }
   if(k === 'gateMode'){ latched = false; segSync(); updateHint(); }
   if(k === 'snap') segSync();
 }
@@ -2517,7 +2529,7 @@ $('bpmInput').onchange = e=>{ const v = clamp(Math.round(+e.target.value || 100)
 $('clickBtn').classList.toggle('on', !!S.click);
 $('clickBtn').onclick = ()=>{ S.click = !S.click; save(); $('clickBtn').classList.toggle('on', S.click); };
 
-const SCENE_KEYS = Object.keys(DEFAULTS).filter(k=> !['input','midiCh','bendRange','volCC','click','bpm'].includes(k));
+const SCENE_KEYS = Object.keys(DEFAULTS).filter(k=> !['input','midiCh','midiMode','appSound','bendRange','volCC','click','bpm'].includes(k));
 jam = Jam.create({
   app:'wand', title:'Ether Wand', mount:document.body,
   ctx:()=>ctx, bpm:()=>S.bpm,
