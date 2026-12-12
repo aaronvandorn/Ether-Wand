@@ -1,0 +1,64 @@
+# Ether Wand
+
+A motion theremin for your phone. Tilt and twist the phone to play: aim it up and down for pitch, turn your wrist for volume, and hold the pad with your thumb to sound. It runs entirely in the browser (Web Audio API) and is part of the same set of apps as Logic Rhythm, Boolean Melody Machine, Choir and Tape Loop Deck.
+
+**Play it:** https://aaronvandorn.github.io/Ether-Wand/
+
+## Getting started
+
+1. Open the page on your phone and press **Start**. On an iPhone, allow motion access when asked. Motion sensors only work over `https://`.
+2. Hold the phone however feels natural and press **Set center**. That position is the middle of the pitch range.
+3. Hold the pad with your thumb and move the phone.
+
+Press **Full screen** (or turn on your phone's rotation lock) so the screen doesn't flip as you tilt it. The screen stays awake while the app is open.
+
+With no motion sensors (a laptop, or if you decline access), the pad takes over: drag up and down for pitch, left and right for volume.
+
+## Play
+
+- **Pitch trace:** a scrolling line of the last few seconds over a ladder of notes. The line gets thicker as it gets louder, the root note is highlighted, and the meter on the right shows volume.
+- **Gate:** **Hold** sounds while your thumb is on the pad. **Latch** toggles with a tap. **Always** leaves it open, so volume alone shapes the sound.
+- **Free / Soft / Steps:** Free plays every pitch in between. Soft leans toward notes of the scale. Steps lands on scale notes and glides between them.
+
+## Motion
+
+Every control is measured from where you pressed Set center.
+
+- **Aim:** tipping the top of the phone up or down.
+- **Twist:** turning your wrist like a dial.
+- **Sweep:** swinging the phone left or right across the room (uses the gyro heading; it can drift slowly on some phones).
+- **Motion:** how hard you're moving the phone. As a volume control it works like bowing the air.
+- **Thumb on pad:** the thumb's height on the pad.
+
+Pitch and volume can each use any of these. **Throw** sets how far you move for the full range, **Reverse** flips the direction, **At center** sets the volume at the center position, and **Steadiness** smooths out hand shake.
+
+The app reads tilt and rotation, not the phone's position in the room: the sensors only give acceleration, and turning that into position piles up error within a second or two.
+
+## Sound
+
+- **Tone:** Etherwave, Pure sine, Vox, Reed, Bowed, Glass.
+- **Lowest note** and **Range** (½ to 4 octaves), **Glide**, **Brightness** (a filter that follows pitch and opens with volume), **Drive**.
+- **Vibrato:** depth, rate and delay, so it fades in after each note starts.
+- **Scale:** key and mode (the same twelve modes as Boolean Melody Machine) and the Soft pull amount.
+- **Space:** echo timed to the BPM (1/8 to 1/2, dotted options), repeats, reverb and level.
+
+Settings are remembered in the browser.
+
+## MIDI
+
+- **MIDI out:** one held note plus pitch bend, so a synth glides the way the wand does. Bend range ±2, ±12, ±24 or ±48 (sent as RPN 0 as well; set the synth to match). When the pitch moves past the bend range the wand slides to a new note, sending the new note before releasing the old one. Volume goes out as CC 11, 7, 2 or 74, or not at all.
+- **MIDI learn:** every slider, plus Set center and the gate (a CC above 63 holds it open).
+- Needs a browser with Web MIDI (Chrome on Android or desktop) and a USB MIDI connection. iPhone Safari has no Web MIDI.
+
+## Jam Link and export
+
+- **Jam Link** (tab at the bottom): shares tempo, start/stop, key and mode, and scenes with the other apps. The transport row has Play/Stop, BPM and an optional click. See [JAM-LINK.md](JAM-LINK.md).
+- **Export:** saves the last stretch, or records the next, as WAV (exactly what was heard) and/or MIDI. With the transport running it works in bars; otherwise in seconds.
+- **Tape Loop Deck** can capture clips from the wand like any other app.
+
+## Files
+
+- `index.html` is the whole app. The Jam Link and Jam Clips modules are pasted into it between `<script id="jam-link">` and `<script id="jam-clips">`; `jam-link.js` and `jam-clips.js` are the source copies, shared with the other apps.
+- `peerjs.min.js` (PeerJS 1.5.4, MIT licence) is used by Jam Link's online rooms and has to be uploaded with `index.html`.
+
+Dark and light themes. Nothing is uploaded; all audio stays in your browser.
