@@ -93,7 +93,12 @@ input[type=range]{accent-color:var(--amber);width:100%}
 .ctl.learning{outline:2px solid var(--cyan);outline-offset:3px;border-radius:3px}
 .check{display:flex;align-items:center;gap:6px;font-size:13px}
 .note2{font-size:12px;color:var(--label-dim);line-height:1.45;margin:6px 0 0}
-.live{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.live{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;margin-top:4px}
+.live .bar{height:4px;background:var(--line-dim);border-radius:2px;margin-top:4px;position:relative;overflow:hidden}
+.live .bar i{position:absolute;top:0;bottom:0;background:var(--amber)}
+.route{border:1px solid var(--line-dim);border-radius:5px;padding:8px;background:var(--panel2);margin-top:8px}
+.route .rh{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1.5px;color:var(--label-dim);margin-bottom:6px;display:flex;justify-content:space-between}
+.route .rh b{color:var(--amber);font-weight:700}
 .live div{background:var(--panel2);border:1px solid var(--line-dim);border-radius:4px;padding:6px;text-align:center}
 .live b{display:block;font-family:'Space Mono',monospace;font-size:13px;color:var(--label)}
 .live span{font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--label-dim)}
@@ -198,6 +203,15 @@ input[type=range]{accent-color:var(--amber);width:100%}
       </div>
       <p class="note2">Delay fades the vibrato in after each note starts, the way a player settles into a pitch.</p>
     </div>
+    <div class="sec"><h3>Tremolo</h3>
+      <div class="grid">
+        <div class="ctl"><div class="top2"><span class="lbl">Depth</span><span class="val" data-v="tremDepth"></span></div>
+          <input type="range" data-k="tremDepth" min="0" max="1" step="0.01" data-learn="Tremolo depth"></div>
+        <div class="ctl"><div class="top2"><span class="lbl">Speed</span><span class="val" data-v="tremRate"></span></div>
+          <input type="range" data-k="tremRate" min="0.5" max="16" step="0.1" data-learn="Tremolo speed"></div>
+      </div>
+      <p class="note2">A pulsing in volume. Leave Depth at zero and send a motion to it from the Motion tab to play the tremolo with your hand.</p>
+    </div>
     <div class="sec"><h3>Scale</h3>
       <div class="grid">
         <div class="ctl"><span class="lbl">Key</span><select data-k="root" id="rootSel"></select></div>
@@ -232,18 +246,14 @@ input[type=range]{accent-color:var(--amber);width:100%}
         <div class="ctl"><div class="top2"><span class="lbl">Steadiness</span><span class="val" data-v="smooth"></span></div>
           <input type="range" data-k="smooth" min="0" max="0.95" step="0.05" data-learn="Steadiness"></div>
       </div>
-      <div class="live">
-        <div><b id="lvAim">0°</b><span>Aim</span></div>
-        <div><b id="lvTwist">0°</b><span>Twist</span></div>
-        <div><b id="lvSweep">0°</b><span>Sweep</span></div>
-        <div><b id="lvMotion">0</b><span>Motion</span></div>
-      </div>
-      <p class="note2"><b>Aim</b> tips the top of the phone up or down. <b>Twist</b> turns your wrist like a dial. <b>Sweep</b> swings the phone left or right across the room. <b>Motion</b> is how hard you're moving it. All are measured from where you pressed Set center, so hold the phone however feels natural and press it.</p>
+      <div class="live" id="liveGrid"></div>
+      <p class="note2"><b>Aim</b> tips the top of the phone up or down. <b>Twist</b> turns your wrist like a dial. <b>Sweep</b> swings the phone left or right across the room. These three are positions, measured from where you pressed Set center, so hold the phone however feels natural and press it.</p>
+      <p class="note2"><b>Aim, Twist and Sweep speed</b> are how fast you're making that same move, and which way; they fall back to zero when you stop. <b>Turn speed</b> is how fast you're turning in any direction. <b>Thrust</b>, <b>Slide</b> and <b>Lift</b> are how fast the whole phone is moving through the air along its own length, across it, and out of the screen; they also settle to zero when you stop. <b>Motion</b> is how hard you're moving at all.</p>
     </div>
     <div class="sec"><h3>Pitch</h3>
       <div class="grid">
         <div class="ctl"><span class="lbl">Controlled by</span>
-          <select data-k="pitchAxis"><option value="aim">Aim up / down</option><option value="twist">Twist</option><option value="sweep">Sweep left / right</option><option value="padY">Thumb on pad (up / down)</option></select></div>
+          <select data-k="pitchAxis" class="srcSel"></select></div>
         <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="pitchSpan"></span></div>
           <input type="range" data-k="pitchSpan" min="30" max="180" step="5" data-learn="Pitch throw"></div>
         <label class="check"><input type="checkbox" data-k="pitchInvert"> Reverse</label>
@@ -252,14 +262,57 @@ input[type=range]{accent-color:var(--amber);width:100%}
     <div class="sec"><h3>Volume</h3>
       <div class="grid">
         <div class="ctl"><span class="lbl">Controlled by</span>
-          <select data-k="volAxis"><option value="twist">Twist</option><option value="aim">Aim up / down</option><option value="sweep">Sweep left / right</option><option value="motion">Motion (bow the air)</option><option value="padY">Thumb on pad (up / down)</option><option value="fixed">Fixed (gate only)</option></select></div>
+          <select data-k="volAxis" class="srcSel"></select></div>
         <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="volSpan"></span></div>
           <input type="range" data-k="volSpan" min="20" max="180" step="5" data-learn="Volume throw"></div>
         <div class="ctl"><div class="top2"><span class="lbl">At center</span><span class="val" data-v="volRest"></span></div>
           <input type="range" data-k="volRest" min="0" max="1" step="0.05"></div>
         <label class="check"><input type="checkbox" data-k="volInvert"> Reverse</label>
       </div>
-      <p class="note2">Throw is how far you move for the full range. With Motion, a gentle wave is quiet and a sweeping gesture is loud; Throw sets how much movement it takes.</p>
+      <p class="note2">Throw is how far you move for the full range. For the speed and velocity sources and Motion it's how hard you have to move instead: a bigger Throw takes a bigger gesture. Set Volume to Fixed to free up a motion for something else.</p>
+    </div>
+    <div class="sec"><h3>More routes</h3>
+      <p class="note2" style="margin-top:0">Send any motion to another part of the sound. Amount sets how far it pushes, and a negative amount pushes the other way. Two routes to the same place add together.</p>
+      <div class="route"><div class="rh"><span>ROUTE 1</span><b data-v="r1depth"></b></div>
+        <div class="grid">
+          <div class="ctl"><span class="lbl">From</span><select data-k="r1src" class="srcSel" data-off="1"></select></div>
+          <div class="ctl"><span class="lbl">To</span><select data-k="r1dst" class="dstSel"></select></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Amount</span><span class="val" data-v="r1depth"></span></div>
+            <input type="range" data-k="r1depth" min="-1" max="1" step="0.01" data-learn="Route 1 amount"></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="r1span"></span></div>
+            <input type="range" data-k="r1span" min="20" max="180" step="5" data-learn="Route 1 throw"></div>
+        </div>
+      </div>
+      <div class="route"><div class="rh"><span>ROUTE 2</span><b data-v="r2depth"></b></div>
+        <div class="grid">
+          <div class="ctl"><span class="lbl">From</span><select data-k="r2src" class="srcSel" data-off="1"></select></div>
+          <div class="ctl"><span class="lbl">To</span><select data-k="r2dst" class="dstSel"></select></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Amount</span><span class="val" data-v="r2depth"></span></div>
+            <input type="range" data-k="r2depth" min="-1" max="1" step="0.01" data-learn="Route 2 amount"></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="r2span"></span></div>
+            <input type="range" data-k="r2span" min="20" max="180" step="5" data-learn="Route 2 throw"></div>
+        </div>
+      </div>
+      <div class="route"><div class="rh"><span>ROUTE 3</span><b data-v="r3depth"></b></div>
+        <div class="grid">
+          <div class="ctl"><span class="lbl">From</span><select data-k="r3src" class="srcSel" data-off="1"></select></div>
+          <div class="ctl"><span class="lbl">To</span><select data-k="r3dst" class="dstSel"></select></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Amount</span><span class="val" data-v="r3depth"></span></div>
+            <input type="range" data-k="r3depth" min="-1" max="1" step="0.01" data-learn="Route 3 amount"></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="r3span"></span></div>
+            <input type="range" data-k="r3span" min="20" max="180" step="5" data-learn="Route 3 throw"></div>
+        </div>
+      </div>
+      <div class="route"><div class="rh"><span>ROUTE 4</span><b data-v="r4depth"></b></div>
+        <div class="grid">
+          <div class="ctl"><span class="lbl">From</span><select data-k="r4src" class="srcSel" data-off="1"></select></div>
+          <div class="ctl"><span class="lbl">To</span><select data-k="r4dst" class="dstSel"></select></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Amount</span><span class="val" data-v="r4depth"></span></div>
+            <input type="range" data-k="r4depth" min="-1" max="1" step="0.01" data-learn="Route 4 amount"></div>
+          <div class="ctl"><div class="top2"><span class="lbl">Throw</span><span class="val" data-v="r4span"></span></div>
+            <input type="range" data-k="r4span" min="20" max="180" step="5" data-learn="Route 4 throw"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1876,6 +1929,11 @@ const DEFAULTS = {
   input:'sensors', smooth:0.5, gateMode:'touch',
   pitchAxis:'aim', pitchSpan:90, pitchInvert:false,
   volAxis:'twist', volSpan:90, volRest:0.6, volInvert:false,
+  tremDepth:0, tremRate:6,
+  r1src:'off', r1dst:'trem', r1depth:0.6, r1span:90,
+  r2src:'off', r2dst:'vib', r2depth:0.6, r2span:90,
+  r3src:'off', r3dst:'bright', r3depth:0.5, r3span:90,
+  r4src:'off', r4dst:'pan', r4depth:0.8, r4span:90,
   midiCh:1, midiMode:'bend', appSound:true, bendRange:'12', volCC:'11', bpm:100, click:false
 };
 const STORE = 'etherwand:settings';
@@ -1902,11 +1960,13 @@ const noteName = m => NOTE_NAMES[((Math.round(m)%12)+12)%12] + (Math.floor(Math.
 const mtof = m => 440*Math.pow(2,(m-69)/12);
 const clamp = (v,a,b)=> v<a?a:v>b?b:v;
 
+const sgn = v=>(v>0?'+':'')+Math.round(v*100)+'%';
 const FMT = {
   low:v=>noteName(v), range:v=>v+' oct', glide:v=>v+' ms', bright:v=>Math.round(v*100)+'%', drive:v=>Math.round(v*100)+'%',
   vibDepth:v=>v+'¢', vibRate:v=>(+v).toFixed(1)+' Hz', vibDelay:v=>v+' ms', pull:v=>Math.round(v*100)+'%',
   echo:v=>Math.round(v*100)+'%', echoFb:v=>Math.round(v*100)+'%', verb:v=>Math.round(v*100)+'%', level:v=>Math.round(v*100)+'%',
-  smooth:v=>Math.round(v*100)+'%', pitchSpan:v=>v+'°', volSpan:v=>v+'°', volRest:v=>Math.round(v*100)+'%'
+  smooth:v=>Math.round(v*100)+'%', tremDepth:v=>Math.round(v*100)+'%', tremRate:v=>(+v).toFixed(1)+' Hz',
+  r1depth:sgn, r2depth:sgn, r3depth:sgn, r4depth:sgn, r1span:v=>v+'°', r2span:v=>v+'°', r3span:v=>v+'°', r4span:v=>v+'°', pitchSpan:v=>v+'°', volSpan:v=>v+'°', volRest:v=>Math.round(v*100)+'%'
 };
 
 /* ================= audio =================
@@ -2010,12 +2070,12 @@ function dropVoice(v){
 }
 function setVoice(id){ if(!A) return; const old = V; V = buildVoice(id); dropVoice(old); A.lp.Q.setTargetAtTime(V.def.q, ctx.currentTime, 0.02); }
 // per-frame: things that follow pitch and volume
-function voiceFrame(f, vol, t, glide){
-  const d = V.def, b = Math.pow(2, (S.bright - 0.5) * 4);
+function voiceFrame(f, vol, t, glide, bright, drive){
+  const d = V.def, b = Math.pow(2, (bright - 0.5) * 4);
   const cut = clamp(f * (d.cut + d.cutVol * vol * vol * 4) * b, 120, 18000);
   A.lp.frequency.setTargetAtTime(cut, t, 0.025);
   const heat = d.heat * vol;
-  A.pre.gain.setTargetAtTime((1 + S.drive*1.5) * (1 + heat*2.5), t, 0.03);
+  A.pre.gain.setTargetAtTime((1 + drive*1.5) * (1 + heat*2.5), t, 0.03);
   if(V.fmGain) V.fmGain.gain.setTargetAtTime(f * d.fm.index * (0.25 + 0.75*vol), t, glide);
   if(V.breathBp) V.breathBp.frequency.setTargetAtTime(clamp(f * V.breathRatio, 60, 16000), t, glide);
   if(V.formants.length){
@@ -2037,22 +2097,27 @@ function ensureAudio(){
   const dl = ctx.createDelay(2), fb = ctx.createGain(), fbLp = ctx.createBiquadFilter(), echoWet = ctx.createGain();
   const verb = ctx.createConvolver(), verbWet = ctx.createGain(), master = ctx.createGain(), comp = ctx.createDynamicsCompressor();
   const clickBus = ctx.createGain();
+  const trem = ctx.createGain(), tremLfo = ctx.createOscillator(), tremAmt = ctx.createGain();
+  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+  tremLfo.frequency.value = S.tremRate; tremAmt.gain.value = 0; trem.gain.value = 1;
+  tremLfo.connect(tremAmt); tremAmt.connect(trem.gain); tremLfo.start();
   vib.frequency.value = S.vibRate; vib.connect(vibAmt); vibAmt.connect(vibEnv);
   vibAmt.gain.value = S.vibDepth; vibEnv.gain.value = 0;
   shaper.oversample = '2x';
   pre.connect(shaper); shaper.connect(post); post.connect(lp); lp.connect(vca);
   lp.type='lowpass'; lp.Q.value = 0.7;
   vca.gain.value = 0;
-  vca.connect(dry); dry.connect(master);
-  vca.connect(dl); dl.connect(fbLp); fbLp.connect(fb); fb.connect(dl); fbLp.connect(echoWet); echoWet.connect(master);
+  vca.connect(trem); trem.connect(pan);
+  pan.connect(dry); dry.connect(master);
+  pan.connect(dl); dl.connect(fbLp); fbLp.connect(fb); fb.connect(dl); fbLp.connect(echoWet); echoWet.connect(master);
   fbLp.type='lowpass'; fbLp.frequency.value = 2600;
   verb.buffer = makeIR(2.8);
-  vca.connect(verb); echoWet.connect(verb); verb.connect(verbWet); verbWet.connect(master);
+  pan.connect(verb); echoWet.connect(verb); verb.connect(verbWet); verbWet.connect(master);
   comp.threshold.value = -10; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
   master.connect(comp);
   const out = ctx.createGain(); comp.connect(out); clickBus.connect(out);
   freq.start(); vib.start();
-  A = { freq, vib, vibAmt, vibEnv, shaper, pre, post, lp, vca, dry, dl, fb, echoWet, verb, verbWet, master, out, clickBus, noise:noiseBuffer() };
+  A = { freq, trem, tremLfo, tremAmt, pan, vib, vibAmt, vibEnv, shaper, pre, post, lp, vca, dry, dl, fb, echoWet, verb, verbWet, master, out, clickBus, noise:noiseBuffer() };
   setVoice(S.voice);
   applyAll();
   // to the speakers through Jam Link (so it can be heard in online rooms / Discobot), and recorded by Jam Clips
@@ -2079,7 +2144,7 @@ function applySound(k){
 function applyAll(){ ['appSound','drive','vibDepth','vibRate','echo','echoFb','echoBeats','verb','level'].forEach(applySound); }
 
 /* ================= motion ================= */
-const M = { aim:0, twist:0, sweep:0, motion:0, has:false, last:0, ref:null, cur:null, env:0, grav:null, padX:0.5, padY:0.5 };
+const M = { aim:0, twist:0, sweep:0, motion:0, aimVel:0, twistVel:0, sweepVel:0, spin:0, vx:0, vy:0, vz:0, lastMotion:0, has:false, last:0, ref:null, cur:null, env:0, grav:null, padX:0.5, padY:0.5 };
 function rotMatrix(a,b,g){
   const d=Math.PI/180, ca=Math.cos(a*d), sa=Math.sin(a*d), cb=Math.cos(b*d), sb=Math.sin(b*d), cg=Math.cos(g*d), sg=Math.sin(g*d);
   // W3C DeviceOrientation: R = Rz(alpha) * Rx(beta) * Ry(gamma); columns are the device axes in earth coordinates
@@ -2110,14 +2175,22 @@ function onOrient(e){
   if(!M.ref) setCenter(true);
 }
 function onMotion(e){
-  let a = e.acceleration, mag;
-  if(a && a.x != null){ mag = Math.hypot(a.x, a.y, a.z); }
+  let a = e.acceleration, ax, ay, az;
+  if(a && a.x != null){ ax = a.x; ay = a.y; az = a.z; }
   else if(e.accelerationIncludingGravity && e.accelerationIncludingGravity.x != null){
     const g = e.accelerationIncludingGravity;
     if(!M.grav) M.grav = {x:g.x,y:g.y,z:g.z};
     M.grav.x += (g.x-M.grav.x)*.08; M.grav.y += (g.y-M.grav.y)*.08; M.grav.z += (g.z-M.grav.z)*.08;
-    mag = Math.hypot(g.x-M.grav.x, g.y-M.grav.y, g.z-M.grav.z);
+    ax = g.x-M.grav.x; ay = g.y-M.grav.y; az = g.z-M.grav.z;
   } else return;
+  const mag = Math.hypot(ax, ay, az);
+  // velocity through the air along the phone's own axes (m/s): acceleration added up over time,
+  // leaking away within about a third of a second so it settles back to zero instead of drifting.
+  // Tiny readings are ignored for the same reason.
+  const now = performance.now(), dt = M.lastMotion ? Math.min(0.05, (now - M.lastMotion)/1000) : 0.016;
+  M.lastMotion = now;
+  const leak = Math.exp(-dt/0.3), dz = v => Math.abs(v) < 0.15 ? 0 : v;
+  M.vx = M.vx*leak + dz(ax)*dt; M.vy = M.vy*leak + dz(ay)*dt; M.vz = M.vz*leak + dz(az)*dt;
   // a quick-rising, slow-falling envelope of how hard the phone is moving (m/s²)
   M.env = mag > M.env ? M.env + (mag-M.env)*0.5 : M.env*0.94 + mag*0.06;
 }
@@ -2141,28 +2214,85 @@ function readAngles(){
   const k = S.input === 'touch' ? 0 : S.smooth;
   if(!sm.init){ sm.aim=aim; sm.twist=twist; sm.sweep=sweep; sm.init=true; }
   sm.aim += (aim - sm.aim)*(1-k); sm.twist += (twist - sm.twist)*(1-k); sm.sweep += (sweep - sm.sweep)*(1-k);
+  // how fast each position is changing (°/s), smoothed so hand shake doesn't read as speed
+  const now = performance.now(), dt = sm.t ? Math.max(0.005, (now - sm.t)/1000) : 0.016;
+  if(sm.t && dt < 0.25){
+    const vel = (k, d)=>{ M[k] += (d/dt - M[k]) * 0.2; };
+    vel('aimVel', sm.aim - M.aim); vel('twistVel', sm.twist - M.twist); vel('sweepVel', wrap180(sm.sweep - M.sweep));
+  }
+  sm.t = now;
+  if(S.input === 'touch' || !M.has){
+    // on the pad, dragging stands in for moving the phone
+    const pdx = (M.padX - (sm.px ?? M.padX))/dt, pdy = (M.padY - (sm.py ?? M.padY))/dt;
+    M.vx += (pdx*0.4 - M.vx)*0.2; M.vy += (-pdy*0.4 - M.vy)*0.2; M.vz *= 0.9;
+    M.env = Math.max(M.env*0.94, Math.hypot(pdx, pdy)*3);
+  }
+  sm.px = M.padX; sm.py = M.padY;
+  M.spin = Math.hypot(M.aimVel, M.twistVel, M.sweepVel);
   M.aim = sm.aim; M.twist = sm.twist; M.sweep = sm.sweep; M.motion = M.env;
 }
-function axisValue(axis, span, invert, center){
-  // 0..1 control from an axis; `center` is the value at the Set center position
-  let v;
-  switch(axis){
-    case 'aim': v = center + M.aim/span; break;
-    case 'twist': v = center + M.twist/span; break;
-    case 'sweep': v = center + M.sweep/span; break;
-    case 'padY': v = 1 - M.padY; break;
-    case 'motion': v = M.motion / (span/12); break;
-    case 'fixed': v = 1; break;
-    default: v = center;
+/* Sources. Each gives -1..1 (bipolar: which way, from Set center) or 0..1 (unipolar: how much).
+   `span` is the Throw: degrees for positions, and for speeds and velocities how hard you have to move. */
+const SOURCES = [
+  { id:'aim', short:'Aim', name:'Aim up / down', bi:true, unit:'°' }, { id:'twist', short:'Twist', name:'Twist', bi:true, unit:'°' }, { id:'sweep', short:'Sweep', name:'Sweep left / right', bi:true, unit:'°' },
+  { id:'aimVel', short:'Aim speed', name:'Aim speed', bi:true, unit:'°/s' }, { id:'twistVel', short:'Twist speed', name:'Twist speed', bi:true, unit:'°/s' }, { id:'sweepVel', short:'Sweep speed', name:'Sweep speed', bi:true, unit:'°/s' },
+  { id:'spin', short:'Turn speed', name:'Turn speed (any way)', bi:false, unit:'°/s' },
+  { id:'thrust', short:'Thrust', name:'Thrust (forward / back)', bi:true, unit:'m/s' }, { id:'slide', short:'Slide', name:'Slide (sideways)', bi:true, unit:'m/s' }, { id:'lift', short:'Lift', name:'Lift (out of the screen)', bi:true, unit:'m/s' },
+  { id:'motion', short:'Motion', name:'Motion (bow the air)', bi:false, unit:'' },
+  { id:'padX', short:'Pad left/right', name:'Thumb on pad (left / right)', bi:false, unit:'' }, { id:'padY', short:'Pad up/down', name:'Thumb on pad (up / down)', bi:false, unit:'' },
+  { id:'fixed', short:'Fixed', name:'Fixed (full)', bi:false, unit:'' }
+];
+const SRC = {}; SOURCES.forEach(x=> SRC[x.id] = x);
+function rawSource(id){
+  switch(id){
+    case 'aim': return M.aim; case 'twist': return M.twist; case 'sweep': return M.sweep;
+    case 'aimVel': return M.aimVel; case 'twistVel': return M.twistVel; case 'sweepVel': return M.sweepVel;
+    case 'spin': return M.spin; case 'thrust': return M.vy; case 'slide': return M.vx; case 'lift': return M.vz;
+    case 'motion': return M.env; case 'padX': return M.padX; case 'padY': return 1 - M.padY; case 'fixed': return 1;
   }
-  if(invert && axis !== 'fixed') v = (axis==='padY'||axis==='motion') ? 1 - v : 2*center - v;
-  return clamp(v, 0, 1);
+  return 0;
+}
+function sourceValue(id, span){
+  const r = rawSource(id);
+  let v;
+  switch(id){
+    case 'aim': case 'twist': case 'sweep': v = r/(span/2); break;          // ±Throw/2 degrees = full
+    case 'aimVel': case 'twistVel': case 'sweepVel': v = r/(span*2); break;  // Throw 90 → 180°/s = full
+    case 'spin': v = r/(span*3); break;                                      // Throw 90 → 270°/s
+    case 'thrust': case 'slide': case 'lift': v = r/(span/300); break;       // Throw 90 → 0.3 m/s
+    case 'motion': v = r/(span/12); break;                                   // Throw 90 → 7.5 m/s²
+    default: v = r;
+  }
+  return SRC[id] && SRC[id].bi ? clamp(v, -1, 1) : clamp(v, 0, 1);
+}
+function axisValue(axis, span, invert, center){
+  // 0..1 control for pitch or volume; `center` is the value at the Set center position (or at rest)
+  if(axis === 'fixed') return 1;
+  const v = sourceValue(axis, span), bi = SRC[axis] && SRC[axis].bi;
+  const out = bi ? center + (invert ? -v : v)/2 : (invert ? 1 - v : v);
+  return clamp(out, 0, 1);
+}
+/* Routes: up to four extra source → destination sends, added together per destination */
+const DESTS = [
+  { id:'trem', name:'Tremolo depth' }, { id:'tremRate', name:'Tremolo speed' }, { id:'vib', name:'Vibrato depth' },
+  { id:'bright', name:'Brightness' }, { id:'drive', name:'Drive' }, { id:'pitch', name:'Pitch bend (±1 octave)' },
+  { id:'vol', name:'Volume' }, { id:'pan', name:'Pan' }, { id:'echo', name:'Echo' }, { id:'verb', name:'Reverb' }
+];
+function routeMods(){
+  const m = { trem:0, tremRate:0, vib:0, bright:0, drive:0, pitch:0, vol:0, pan:0, echo:0, verb:0 };
+  for(let i = 1; i <= 4; i++){
+    const src = S['r'+i+'src']; if(!src || src === 'off' || !SRC[src]) continue;
+    const dst = S['r'+i+'dst']; if(!(dst in m)) continue;
+    m[dst] += S['r'+i+'depth'] * sourceValue(src, S['r'+i+'span']);
+  }
+  return m;
 }
 
 /* ================= gate & control loop ================= */
 let padDown = false, latched = false, gateOpen = false, gateOpenedAt = 0;
 let curSemi = 60, curVol = 0, shownSemi = 60, lastHeld = null, lastCC = -1;
 const trail = []; // recent pitch/volume for the pad display
+const modsHad = { echo:false, verb:false };
 function gateWanted(){
   if(S.gateMode === 'always') return true;
   if(S.gateMode === 'latch') return latched;
@@ -2191,8 +2321,9 @@ function frame(){
   readAngles();
   const pc = axisValue(S.pitchAxis, S.pitchSpan, S.pitchInvert, 0.5);
   const raw = S.low + pc * S.range * 12;
-  const semi = snapSemi(raw);
-  const vol = axisValue(S.volAxis, S.volSpan, S.volInvert, S.volRest);
+  const mods = routeMods();
+  const semi = snapSemi(raw) + mods.pitch*12;
+  const vol = clamp(axisValue(S.volAxis, S.volSpan, S.volInvert, S.volRest) + mods.vol, 0, 1);
   const want = gateWanted();
   curSemi = semi; curVol = vol;
   if(ctx && A && V){
@@ -2208,7 +2339,16 @@ function frame(){
     A.freq.offset.setTargetAtTime(f, t, glide);
     const g = gateOpen ? vol*vol : 0;
     A.vca.gain.setTargetAtTime(g * 0.5, t, gateOpen ? V.def.atk : 0.06);
-    voiceFrame(f, vol, t, glide);
+    voiceFrame(f, vol, t, glide, clamp(S.bright + mods.bright, 0, 1), clamp(S.drive + mods.drive, 0, 1));
+    // tremolo: gain swings between 1 and 1 - depth
+    const td = clamp(S.tremDepth + mods.trem, 0, 1);
+    A.trem.gain.setTargetAtTime(1 - td/2, t, 0.03); A.tremAmt.gain.setTargetAtTime(td/2, t, 0.03);
+    A.tremLfo.frequency.setTargetAtTime(clamp(S.tremRate * Math.pow(2, mods.tremRate*2), 0.2, 30), t, 0.05);
+    A.vibAmt.gain.setTargetAtTime(clamp(S.vibDepth + mods.vib*60, 0, 150), t, 0.05);
+    modsHad.echo = !!mods.echo; modsHad.verb = !!mods.verb;
+    if(A.pan.pan) A.pan.pan.setTargetAtTime(clamp(mods.pan, -1, 1), t, 0.03);
+    if(mods.echo || modsHad.echo) A.echoWet.gain.setTargetAtTime(clamp(S.echo + mods.echo, 0, 1)*0.8, t, 0.03);
+    if(mods.verb || modsHad.verb){ const vb = clamp(S.verb + mods.verb, 0, 1); A.verbWet.gain.setTargetAtTime(vb*0.9, t, 0.03); A.dry.gain.setTargetAtTime(1 - vb*0.35, t, 0.03); }
     midiFrame(semi, vol, gateOpen);
     clipsFrame(t, semi, vol, gateOpen);
   }
@@ -2270,9 +2410,24 @@ function drawUI(semi, raw, vol){
     $('cents').textContent = (cents >= 0 ? '+' : '') + cents + '¢';
     $('volPct').textContent = Math.round(vol*100) + '%';
     $('gateLed').classList.toggle('lit', gateOpen);
-    $('lvAim').textContent = Math.round(M.aim) + '°'; $('lvTwist').textContent = Math.round(M.twist) + '°';
-    $('lvSweep').textContent = Math.round(M.sweep) + '°'; $('lvMotion').textContent = M.motion.toFixed(1);
+    if($('page-map').classList.contains('active')) updateLive();
   }
+}
+
+/* live source readouts on the Motion tab */
+function buildLive(){
+  $('liveGrid').innerHTML = SOURCES.filter(x=> x.id !== 'fixed').map(x=>
+    `<div><b id="lv_${x.id}">0</b><span>${x.short}</span><div class="bar"><i id="lb_${x.id}"></i></div></div>`).join('');
+}
+function updateLive(){
+  SOURCES.forEach(x=>{
+    if(x.id === 'fixed') return;
+    const r = rawSource(x.id), el = $('lv_'+x.id), bar = $('lb_'+x.id); if(!el) return;
+    el.textContent = x.unit === 'm/s' ? r.toFixed(2) + ' m/s' : x.unit ? Math.round(r) + x.unit : (x.id === 'motion' ? r.toFixed(1) : Math.round(r*100) + '%');
+    const v = sourceValue(x.id, 90);
+    if(x.bi){ bar.style.left = (50 + Math.min(0, v)*50) + '%'; bar.style.width = Math.abs(v)*50 + '%'; }
+    else { bar.style.left = '0'; bar.style.width = v*100 + '%'; }
+  });
 }
 
 /* pad touches: hold to sound; in Touch pad mode the position also stands in for the sensors */
@@ -2395,6 +2550,12 @@ $('midiOut').onchange = e=>{
 /* ================= UI wiring ================= */
 function $(id){ return document.getElementById(id); }
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 1800); }
+document.querySelectorAll('select.srcSel').forEach(sel=>{
+  if(sel.dataset.off) sel.add(new Option('— off —', 'off'));
+  SOURCES.forEach(x=>{ if(x.id === 'fixed' && sel.dataset.k !== 'volAxis') return; sel.add(new Option(x.name, x.id)); });
+});
+document.querySelectorAll('select.dstSel').forEach(sel=> DESTS.forEach(d=> sel.add(new Option(d.name, d.id))));
+buildLive();
 for(let i = 0; i < 12; i++) $('rootSel').add(new Option(NOTE_NAMES[i], i));
 Object.keys(MODE_IDS).forEach(n=> $('modeSel').add(new Option(n, MODE_IDS[n])));
 for(let i = 1; i <= 16; i++) $('midiChSel').add(new Option(i, i));

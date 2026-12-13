@@ -22,17 +22,30 @@ With no motion sensors (a laptop, or if you decline access), the pad takes over:
 
 ## Motion
 
-Every control is measured from where you pressed Set center.
+The Motion tab shows every source live, with a bar for each.
+
+**Positions**, measured from where you pressed Set center:
 
 - **Aim:** tipping the top of the phone up or down.
 - **Twist:** turning your wrist like a dial.
 - **Sweep:** swinging the phone left or right across the room (uses the gyro heading; it can drift slowly on some phones).
-- **Motion:** how hard you're moving the phone. As a volume control it works like bowing the air.
-- **Thumb on pad:** the thumb's height on the pad.
 
-Pitch and volume can each use any of these. **Throw** sets how far you move for the full range, **Reverse** flips the direction, **At center** sets the volume at the center position, and **Steadiness** smooths out hand shake.
+**Speeds and velocities**, which settle back to zero when you stop moving:
 
-The app reads tilt and rotation, not the phone's position in the room: the sensors only give acceleration, and turning that into position piles up error within a second or two.
+- **Aim speed, Twist speed, Sweep speed:** how fast you're making each of those moves, and which way.
+- **Turn speed:** how fast you're turning in any direction.
+- **Thrust, Slide, Lift:** how fast the whole phone is moving through the air along its length, across it, and out of the screen.
+- **Motion:** how hard you're moving at all. As a volume control it works like bowing the air.
+
+**Pad:** the thumb's position left/right or up/down on the pad.
+
+Pitch and volume can each use any source (volume can also be **Fixed**, which frees your hands for other routes). **Throw** sets how far you move for the full range, or for speeds and velocities how hard you have to move; **Reverse** flips the direction; **At center** sets the volume at rest; **Steadiness** smooths out hand shake.
+
+### More routes
+
+Four extra routes send any source to **tremolo depth, tremolo speed, vibrato depth, brightness, drive, pitch bend (±1 octave), volume, pan, echo or reverb**. Each has an **Amount** (negative pushes the other way) and its own **Throw**, and routes to the same place add together. For example, set Volume to Fixed and send Twist to Tremolo depth, or send Thrust to Pan so pushing the phone sweeps the sound across the stereo field.
+
+The app reads tilt, turning and short bursts of movement, not the phone's position in the room: the sensors only give acceleration, and turning that into position piles up error within a second or two. That's why the velocity sources fade back to zero.
 
 ## Sound
 
@@ -48,6 +61,7 @@ The app reads tilt and rotation, not the phone's position in the room: the senso
   - **Deep:** sine plus a sub-octave square, for bass lines.
 - **Lowest note** and **Range** (½ to 4 octaves), **Glide**, **Brightness** (a filter that follows pitch and opens with volume), **Drive**.
 - **Vibrato:** depth, rate and delay, so it fades in after each note starts.
+- **Tremolo:** depth and speed. Leave the depth at zero and route a motion to it to play the tremolo by hand.
 - **Scale:** key and mode (the same twelve modes as Boolean Melody Machine) and the Pull amount for Scale mode.
 - **Space:** echo timed to the BPM (1/8 to 1/2, dotted options), repeats, reverb and level.
 
